@@ -17,19 +17,22 @@ class GrammarRegistry {
     // Web
     'javascript', 'typescript', 'jsx', 'tsx', 'vue', 'svelte', 'wasm',
     'json', 'json5', 'jsonc', 'jsonl',
-    'html', 'html-derivative', 'css', 'scss',
+    'html', 'html-derivative', 'css', 'scss', 'less',
     // General purpose
     'python', 'java', 'c', 'cpp', 'csharp', 'go', 'rust', 'ruby', 'php',
     'kotlin', 'swift', 'dart', 'scala', 'objective-c', 'objective-cpp',
     'd', 'pascal', 'v', 'zig', 'mojo', 'odin', 'llvm', 'riscv',
+    'groovy', 'solidity', 'gdscript', 'glsl',
     // Scripting / shell
     'shellscript', 'shellsession', 'powershell', 'bat', 'perl', 'lua', 'awk', 'cmake', 'just',
     // Infra / config
     'docker', 'yaml', 'toml', 'ini', 'nginx', 'make', 'jinja',
+    'terraform', 'hcl', 'nix', 'dotenv',
     // Data / query
-    'sql', 'graphql', 'xml', 'csv',
+    'sql', 'graphql', 'xml', 'csv', 'proto', 'prisma',
     // Docs / misc
     'markdown', 'diff', 'http', 'regexp', 'abap', 'ada', 'matlab', 'verilog', 'vhdl', 'tex',
+    'latex', 'mermaid',
     // Functional
     'haskell', 'elixir', 'clojure', 'erlang', 'r', 'julia', 'fsharp', 'ocaml',
   };
@@ -46,6 +49,7 @@ class GrammarRegistry {
     'py': 'python',
     'py3': 'python',
     'python3': 'python',
+    'pyi': 'python',
     // Ruby
     'rb': 'ruby',
     // C#
@@ -56,6 +60,8 @@ class GrammarRegistry {
     'cc': 'cpp',
     'cxx': 'cpp',
     'h++': 'cpp',
+    'h': 'cpp',
+    'hpp': 'cpp',
     // Objective-C
     'objc': 'objective-c',
     'objectivec': 'objective-c',
@@ -79,13 +85,19 @@ class GrammarRegistry {
     'yml': 'yaml',
     // Docker
     'dockerfile': 'docker',
+    'containerfile': 'docker',
+    // Terraform
+    'tf': 'terraform',
+    'tfvars': 'terraform',
+    // Groovy
+    'gradle': 'groovy',
+    // Dotenv
+    'env': 'dotenv',
     // Make
     'makefile': 'make',
     'mk': 'make',
     // Markdown
     'md': 'markdown',
-    // LaTeX
-    'latex': 'tex',
     // Diff / patch
     'patch': 'diff',
     // SQL dialects (approximate — fall back to generic sql grammar)
@@ -121,6 +133,10 @@ class GrammarRegistry {
     // Regexp
     'regex': 'regexp',
     // Others
+    'ndjson': 'jsonl',
+    'protobuf': 'proto',
+    'gd': 'gdscript',
+    'mmd': 'mermaid',
     'jinja2': 'jinja',
     'j2': 'jinja',
     'justfile': 'just',

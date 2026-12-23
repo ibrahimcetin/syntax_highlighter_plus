@@ -3,6 +3,11 @@
 ## Unreleased
 
 * Updated 28 grammars to `tm-grammars` 1.34.1.
+* Added grammars: `dotenv`, `gdscript`, `glsl`, `groovy`, `hcl`, `latex`, `less`,
+  `mermaid`, `nix`, `prisma`, `proto`, `solidity` and `terraform`. `latex` is no
+  longer an alias of `tex`.
+* Added aliases: `containerfile`, `env`, `gd`, `gradle`, `h`, `hpp`, `mmd`,
+  `ndjson`, `protobuf`, `pyi`, `tf` and `tfvars`.
 * Added the `html-derivative` grammar. HTML in Vue and Markdown now resolves
   through it.
 * Tokenizing long blocks is 2-4x faster: regex matches are reused within a line.

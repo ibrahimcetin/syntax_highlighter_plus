@@ -156,6 +156,29 @@ mod tests {
     }
 
     #[test]
+    fn config_and_schema_languages() {
+        for (language, src, needle, scope) in [
+            ("dotenv", "PORT=8080\n", "PORT", "variable"),
+            ("gdscript", "func run():\n", "func", "keyword"),
+            ("glsl", "uniform vec3 c; // note\n", "note", "comment"),
+            ("groovy", "def v = \"1.0\"\n", "1.0", "string"),
+            ("hcl", "name = \"x1\"\n", "x1", "string"),
+            ("latex", "\\textbf{bold}\n", "textbf", "support.function"),
+            ("less", "@c: #333; // note\n", "note", "comment"),
+            ("mermaid", "graph TD\n  A --> B\n", "graph", "keyword"),
+            ("nix", "{ name = \"dev\"; }\n", "dev", "string"),
+            ("prisma", "model User {\n}\n", "model", "storage.type"),
+            ("proto", "message User {}\n", "message", "keyword"),
+            ("solidity", "contract Token {}\n", "contract", "storage.type"),
+            ("terraform", "name = \"x1\"\n", "x1", "string"),
+        ] {
+            let tokens = tokenize(language, src).unwrap();
+            let scopes = scopes_at(&tokens, src, needle);
+            assert!(has_scope_prefix(&scopes, scope), "{language}: {scopes:?}");
+        }
+    }
+
+    #[test]
     fn component_tags_are_not_invalid() {
         for (language, src) in [
             ("vue", "<template>\n  <MyCard title=\"x\">hi</MyCard>\n</template>\n"),
