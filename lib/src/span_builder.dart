@@ -3,7 +3,7 @@ import 'package:flutter/painting.dart';
 import 'rust/api/highlighter.dart';
 import 'syntax_theme.dart';
 
-/// Converts [tokens] (from the Rust tokenizer) into a [TextSpan] tree styled
+/// Converts [result] (from the Rust tokenizer) into a [TextSpan] tree styled
 /// with [theme].
 ///
 /// The root span carries the theme's default foreground color merged over
@@ -11,11 +11,20 @@ import 'syntax_theme.dart';
 /// identical styles are merged to keep the span tree small.
 TextSpan buildTextSpan({
   required String source,
-  required List<Token> tokens,
+  required TokenizeResult result,
   required SyntaxTheme theme,
   TextStyle? baseStyle,
 }) {
   final rootStyle = (baseStyle ?? const TextStyle()).copyWith(color: theme.foreground);
+
+  // An empty style means "inherit everything", same as a gap between tokens.
+  final styles = [
+    for (final scopes in result.scopeStacks)
+      switch (theme.styleFor(scopes)) {
+        const TextStyle() => null,
+        final style => style,
+      },
+  ];
 
   final children = <TextSpan>[];
   var runStart = 0;
@@ -45,15 +54,13 @@ TextSpan buildTextSpan({
   }
 
   var cursor = 0;
-  for (final token in tokens) {
+  for (final token in result.tokens) {
     final start = token.start.clamp(0, source.length);
     final end = token.end.clamp(0, source.length);
     if (end <= start) continue;
     // Gap between tokens (e.g. newlines): default style.
     if (start > cursor) append(cursor, start, null);
-    final style = theme.styleFor(token.scopes);
-    // An empty style means "inherit everything" — same as a gap.
-    append(start, end, style == const TextStyle() ? null : style);
+    append(start, end, styles[token.scopeStackIndex]);
     cursor = end;
   }
   if (cursor < source.length) append(cursor, source.length, null);

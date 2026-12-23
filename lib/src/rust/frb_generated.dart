@@ -89,7 +89,7 @@ abstract class RustLibApi extends BaseApi {
 
   List<String> crateApiHighlighterSupportedLanguages();
 
-  Future<List<Token>> crateApiHighlighterTokenize({
+  Future<TokenizeResult> crateApiHighlighterTokenize({
     required String language,
     required String source,
   });
@@ -158,7 +158,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<List<Token>> crateApiHighlighterTokenize({
+  Future<TokenizeResult> crateApiHighlighterTokenize({
     required String language,
     required String source,
   }) {
@@ -176,7 +176,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_list_token,
+          decodeSuccessData: sse_decode_tokenize_result,
           decodeErrorData: sse_decode_AnyhowException,
         ),
         constMeta: kCrateApiHighlighterTokenizeConstMeta,
@@ -211,6 +211,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<List<String>> dco_decode_list_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_list_String).toList();
+  }
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Uint8List;
@@ -231,7 +237,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return Token(
       start: dco_decode_u_32(arr[0]),
       end: dco_decode_u_32(arr[1]),
-      scopes: dco_decode_list_String(arr[2]),
+      scopeStackIndex: dco_decode_u_32(arr[2]),
+    );
+  }
+
+  @protected
+  TokenizeResult dco_decode_tokenize_result(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return TokenizeResult(
+      tokens: dco_decode_list_token(arr[0]),
+      scopeStacks: dco_decode_list_list_String(arr[1]),
     );
   }
 
@@ -280,6 +298,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<List<String>> sse_decode_list_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <List<String>>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_list_String(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -303,8 +333,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_start = sse_decode_u_32(deserializer);
     var var_end = sse_decode_u_32(deserializer);
-    var var_scopes = sse_decode_list_String(deserializer);
-    return Token(start: var_start, end: var_end, scopes: var_scopes);
+    var var_scopeStackIndex = sse_decode_u_32(deserializer);
+    return Token(
+      start: var_start,
+      end: var_end,
+      scopeStackIndex: var_scopeStackIndex,
+    );
+  }
+
+  @protected
+  TokenizeResult sse_decode_tokenize_result(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_tokens = sse_decode_list_token(deserializer);
+    var var_scopeStacks = sse_decode_list_list_String(deserializer);
+    return TokenizeResult(tokens: var_tokens, scopeStacks: var_scopeStacks);
   }
 
   @protected
@@ -361,6 +403,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_list_String(
+    List<List<String>> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_list_String(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
     SseSerializer serializer,
@@ -384,7 +438,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_32(self.start, serializer);
     sse_encode_u_32(self.end, serializer);
-    sse_encode_list_String(self.scopes, serializer);
+    sse_encode_u_32(self.scopeStackIndex, serializer);
+  }
+
+  @protected
+  void sse_encode_tokenize_result(
+    TokenizeResult self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_token(self.tokens, serializer);
+    sse_encode_list_list_String(self.scopeStacks, serializer);
   }
 
   @protected

@@ -13,6 +13,9 @@
 * Added the `html-derivative` grammar. HTML in Vue and Markdown now resolves
   through it.
 * Tokenizing long blocks is 2-4x faster: regex matches are reused within a line.
+* Less UI-thread work per highlight: tokens share their scope stacks instead of
+  each carrying a copy. **Breaking:** `Token` is no longer exported; no public
+  API used it.
 * A line that exceeds the regex backtracking limit no longer panics and breaks
   highlighting until the app restarts.
 * Aligned tokenizer edge cases with `vscode-textmate`. Most visibly, rules whose

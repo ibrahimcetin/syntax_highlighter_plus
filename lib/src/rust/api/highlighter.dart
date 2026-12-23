@@ -13,7 +13,7 @@ import '../frb_generated.dart';
 /// `assets/grammars`, e.g. `dart`, `cpp`); alias resolution (`py` -> `python`)
 /// happens on the Dart side. Runs on a worker thread; grammars are compiled
 /// lazily and cached for the process lifetime.
-Future<List<Token>> tokenize({
+Future<TokenizeResult> tokenize({
   required String language,
   required String source,
 }) => RustLib.instance.api.crateApiHighlighterTokenize(
@@ -33,18 +33,17 @@ class Token {
   final int start;
   final int end;
 
-  /// Scope stack, outermost first
-  /// (e.g. `["source.dart", "string.interpolated.dart"]`).
-  final List<String> scopes;
+  /// Index into [`TokenizeResult::scope_stacks`].
+  final int scopeStackIndex;
 
   const Token({
     required this.start,
     required this.end,
-    required this.scopes,
+    required this.scopeStackIndex,
   });
 
   @override
-  int get hashCode => start.hashCode ^ end.hashCode ^ scopes.hashCode;
+  int get hashCode => start.hashCode ^ end.hashCode ^ scopeStackIndex.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -53,5 +52,31 @@ class Token {
           runtimeType == other.runtimeType &&
           start == other.start &&
           end == other.end &&
-          scopes == other.scopes;
+          scopeStackIndex == other.scopeStackIndex;
+}
+
+/// The result of [`tokenize`].
+class TokenizeResult {
+  final List<Token> tokens;
+
+  /// Every distinct scope stack, outermost scope first
+  /// (e.g. `["source.dart", "string.interpolated.dart"]`). Tokens share
+  /// them, so each is sent to Dart and matched against the theme only once.
+  final List<List<String>> scopeStacks;
+
+  const TokenizeResult({
+    required this.tokens,
+    required this.scopeStacks,
+  });
+
+  @override
+  int get hashCode => tokens.hashCode ^ scopeStacks.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TokenizeResult &&
+          runtimeType == other.runtimeType &&
+          tokens == other.tokens &&
+          scopeStacks == other.scopeStacks;
 }

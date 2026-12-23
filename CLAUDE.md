@@ -42,8 +42,8 @@ The highlight pipeline (`lib/syntax_highlighter_plus.dart`):
 
 1. `GrammarRegistry.resolve` (Dart, `lib/src/grammar_registry.dart`) maps a fence tag/alias (`py`, `c++`) to a canonical grammar id. Throws `ArgumentError` for unknown tags — this is API contract, callers rely on it to fall back to plain text.
 2. `rust.tokenize(language, source)` runs on an FRB worker thread. Grammar JSON is parsed and regexes compiled lazily, cached for the process lifetime (`rust/src/textmate/`: `raw.rs` JSON model → `grammar.rs` compiled rules → `tokenizer.rs` begin/end/while stack machine, `regex.rs` onig wrapper).
-3. Tokens come back as `(start, end, scopes)` with **UTF-16 offsets**, directly usable as Dart string indices. UTF-16 correctness is a known bug class — integration tests include emoji/non-ASCII samples for this.
-4. `ThemeRegistry` (Dart) parses VS Code theme JSON from `assets/themes/`; `span_builder.dart` matches each token's scope stack against theme selectors and merges adjacent same-style runs into a compact `TextSpan` tree.
+3. Tokens come back as `(start, end, scopeStackIndex)`, indexing a shared list of distinct scope stacks, with **UTF-16 offsets**, directly usable as Dart string indices. UTF-16 correctness is a known bug class — integration tests include emoji/non-ASCII samples for this.
+4. `ThemeRegistry` (Dart) parses VS Code theme JSON from `assets/themes/`; `span_builder.dart` matches each distinct scope stack against theme selectors and merges adjacent same-style runs into a compact `TextSpan` tree.
 
 The Rust engine mirrors vscode-textmate / vscode-oniguruma in code and behavior; check their source rather than guessing. Deliberate differences are listed in the module docs of `rust/src/textmate/mod.rs`. Add to that list when adding one.
 

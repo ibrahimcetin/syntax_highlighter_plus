@@ -7,7 +7,6 @@ import 'src/span_builder.dart';
 import 'src/syntax_theme.dart';
 import 'src/theme_registry.dart';
 
-export 'src/rust/api/highlighter.dart' show Token;
 export 'src/syntax_theme.dart' show SyntaxTheme;
 
 /// High-level syntax-highlighting helper.
@@ -58,11 +57,11 @@ class SyntaxHighlighterPlus {
     final syntaxTheme = await ThemeRegistry.themeFor(theme);
 
     await _ensureInit();
-    final tokens = await rust.tokenize(language: canonicalId, source: source);
+    final result = await rust.tokenize(language: canonicalId, source: source);
 
     return buildTextSpan(
       source: source,
-      tokens: tokens,
+      result: result,
       theme: syntaxTheme,
       baseStyle: style,
     );

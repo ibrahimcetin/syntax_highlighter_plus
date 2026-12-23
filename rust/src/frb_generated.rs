@@ -178,6 +178,18 @@ impl SseDecode for Vec<String> {
     }
 }
 
+impl SseDecode for Vec<Vec<String>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<Vec<String>>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -207,11 +219,23 @@ impl SseDecode for crate::api::highlighter::Token {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_start = <u32>::sse_decode(deserializer);
         let mut var_end = <u32>::sse_decode(deserializer);
-        let mut var_scopes = <Vec<String>>::sse_decode(deserializer);
+        let mut var_scopeStackIndex = <u32>::sse_decode(deserializer);
         return crate::api::highlighter::Token {
             start: var_start,
             end: var_end,
-            scopes: var_scopes,
+            scope_stack_index: var_scopeStackIndex,
+        };
+    }
+}
+
+impl SseDecode for crate::api::highlighter::TokenizeResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_tokens = <Vec<crate::api::highlighter::Token>>::sse_decode(deserializer);
+        let mut var_scopeStacks = <Vec<Vec<String>>>::sse_decode(deserializer);
+        return crate::api::highlighter::TokenizeResult {
+            tokens: var_tokens,
+            scope_stacks: var_scopeStacks,
         };
     }
 }
@@ -285,7 +309,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::highlighter::Token {
         [
             self.start.into_into_dart().into_dart(),
             self.end.into_into_dart().into_dart(),
-            self.scopes.into_into_dart().into_dart(),
+            self.scope_stack_index.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -298,6 +322,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::highlighter::Token>
     for crate::api::highlighter::Token
 {
     fn into_into_dart(self) -> crate::api::highlighter::Token {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::highlighter::TokenizeResult {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.tokens.into_into_dart().into_dart(),
+            self.scope_stacks.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::highlighter::TokenizeResult
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::highlighter::TokenizeResult>
+    for crate::api::highlighter::TokenizeResult
+{
+    fn into_into_dart(self) -> crate::api::highlighter::TokenizeResult {
         self
     }
 }
@@ -322,6 +367,16 @@ impl SseEncode for Vec<String> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <String>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<Vec<String>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <Vec<String>>::sse_encode(item, serializer);
         }
     }
 }
@@ -351,7 +406,15 @@ impl SseEncode for crate::api::highlighter::Token {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <u32>::sse_encode(self.start, serializer);
         <u32>::sse_encode(self.end, serializer);
-        <Vec<String>>::sse_encode(self.scopes, serializer);
+        <u32>::sse_encode(self.scope_stack_index, serializer);
+    }
+}
+
+impl SseEncode for crate::api::highlighter::TokenizeResult {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<crate::api::highlighter::Token>>::sse_encode(self.tokens, serializer);
+        <Vec<Vec<String>>>::sse_encode(self.scope_stacks, serializer);
     }
 }
 

@@ -35,17 +35,18 @@ void main() {
 
     for (final language in rust.supportedLanguages()) {
       try {
-        final tokens = await rust.tokenize(language: language, source: _sample);
+        final result = await rust.tokenize(language: language, source: _sample);
 
         // Sanity-check the token stream: sorted, non-empty ranges, in bounds.
         var previousEnd = 0;
-        for (final token in tokens) {
+        for (final token in result.tokens) {
+          final scopes = result.scopeStacks[token.scopeStackIndex];
           if (token.start < previousEnd ||
               token.end <= token.start ||
               token.end > _sample.length ||
-              token.scopes.isEmpty) {
+              scopes.isEmpty) {
             throw StateError(
-              'bad token ${token.start}..${token.end} ${token.scopes}',
+              'bad token ${token.start}..${token.end} $scopes',
             );
           }
           previousEnd = token.end;
