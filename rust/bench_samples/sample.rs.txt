@@ -1,0 +1,23 @@
+use std::collections::HashMap;
+
+/// A cache keyed by name.
+#[derive(Debug, Clone)]
+pub struct Cache<'a, T: Clone> {
+    items: HashMap<&'a str, T>,
+}
+
+impl<'a, T: Clone> Cache<'a, T> {
+    pub fn get_or(&mut self, key: &'a str, default: T) -> Option<T> {
+        // Insert when missing
+        match self.items.get(key) {
+            Some(v) => Some(v.clone()),
+            None if key.len() > 3 => self.items.insert(key, default),
+            _ => None,
+        }
+    }
+}
+
+fn main() {
+    let total: u64 = (0..10).map(|x| x * 2_u64).sum();
+    println!("total = {total:?} {}", r#"raw "text""#);
+}

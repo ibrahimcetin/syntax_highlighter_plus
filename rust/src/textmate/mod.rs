@@ -158,40 +158,61 @@ mod parse_debug {
 
 #[cfg(test)]
 mod perf {
-    /// Rough throughput check; run with:
+    use std::time::{Duration, Instant};
+
+    use super::grammar::Registry;
+    use super::tokenizer::tokenize_source;
+
+    const SAMPLES: &[(&str, &str)] = &[
+        ("dart", include_str!("../../bench_samples/sample.dart.txt")),
+        ("python", include_str!("../../bench_samples/sample.py")),
+        ("typescript", include_str!("../../bench_samples/sample.ts")),
+        ("cpp", include_str!("../../bench_samples/sample.cpp")),
+        ("rust", include_str!("../../bench_samples/sample.rs.txt")),
+        ("css", include_str!("../../bench_samples/sample.css")),
+        ("vue", include_str!("../../bench_samples/sample.vue")),
+        ("elixir", include_str!("../../bench_samples/sample.ex")),
+        ("markdown", include_str!("../../bench_samples/sample.md")),
+    ];
+
+    fn median(mut times: Vec<Duration>) -> Duration {
+        times.sort();
+        times[times.len() / 2]
+    }
+
+    /// Per-language benchmark; run with:
     /// `cargo test --release perf_smoke -- --ignored --nocapture`
+    ///
+    /// * first: fresh registry (decompress + parse + compile + tokenize), what
+    ///   the first code block of a language costs.
+    /// * warm: the same snippet again, what each streaming update costs.
+    /// * 500 lines: warm throughput on a long block.
     #[test]
     #[ignore]
     fn perf_smoke() {
-        let unit = r#"
-/// A widget that renders highlighted code.
-class Highlighted extends StatelessWidget {
-  final String source;
-  const Highlighted({super.key, required this.source});
+        println!("{:<12}{:>12}{:>12}{:>12}", "language", "first ms", "warm ms", "500 ln ms");
+        for (language, sample) in SAMPLES {
+            let long: String =
+                sample.lines().cycle().take(500).flat_map(|l| [l, "\n"]).collect();
+            let (mut first, mut warm, mut bulk) = (vec![], vec![], vec![]);
+            for _ in 0..7 {
+                let t = Instant::now();
+                let mut registry = Registry::default();
+                let (scope, root) = registry.grammar_for_language(language).unwrap();
+                assert!(!tokenize_source(&registry, root, &scope, sample).is_empty());
+                first.push(t.elapsed());
 
-  @override
-  Widget build(BuildContext context) {
-    final spans = <TextSpan>[];
-    for (var i = 0; i < source.length; i++) {
-      spans.add(TextSpan(text: source[i], style: TextStyle(color: Colors.red)));
-    }
-    return Text.rich(TextSpan(children: spans)); // trailing comment
-  }
-}
-"#;
-        let source = unit.repeat(40); // ~640 lines
-        let lines = source.lines().count();
+                let t = Instant::now();
+                tokenize_source(&registry, root, &scope, sample);
+                warm.push(t.elapsed());
 
-        let t = std::time::Instant::now();
-        let tokens = super::tokenize("dart", &source).unwrap();
-        let cold = t.elapsed();
-
-        let t = std::time::Instant::now();
-        for _ in 0..10 {
-            super::tokenize("dart", &source).unwrap();
+                tokenize_source(&registry, root, &scope, &long); // warm up
+                let t = Instant::now();
+                tokenize_source(&registry, root, &scope, &long);
+                bulk.push(t.elapsed());
+            }
+            let ms = |v| median(v).as_secs_f64() * 1000.0;
+            println!("{language:<12}{:>12.2}{:>12.2}{:>12.2}", ms(first), ms(warm), ms(bulk));
         }
-        let warm = t.elapsed() / 10;
-        println!("{lines} lines, {} tokens; cold {cold:?}, warm {warm:?}", tokens.len());
     }
 }
-

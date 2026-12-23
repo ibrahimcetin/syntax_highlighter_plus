@@ -1,0 +1,18 @@
+import 'dart:async';
+
+/// A widget that renders highlighted code.
+class Highlighted extends StatelessWidget {
+  final String source;
+  const Highlighted({super.key, required this.source});
+
+  @override
+  Widget build(BuildContext context) {
+    final spans = <TextSpan>[];
+    for (var i = 0; i < source.length; i++) {
+      spans.add(TextSpan(text: '${source[i]} $i', style: const TextStyle(fontSize: 12.5)));
+    }
+    return Text.rich(TextSpan(children: spans)); // trailing comment
+  }
+
+  Future<int?> load() async => await Future.delayed(const Duration(seconds: 1), () => 42);
+}

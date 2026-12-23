@@ -25,6 +25,7 @@ dart run import_sorter:main                        # import ordering (config in 
 # Rust engine alone (fast iteration on the tokenizer)
 cd rust && cargo check
 cd rust && cargo test
+cd rust && cargo test --release perf_smoke -- --ignored --nocapture   # per-language benchmark
 
 # Regenerate FRB bindings after changing rust/src/api/
 flutter_rust_bridge_codegen generate                # config: flutter_rust_bridge.yaml

@@ -394,3 +394,36 @@ impl Registry {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::regex::MatchResult;
+    use super::*;
+
+    /// A pattern that fails to compile silently never matches at runtime, so
+    /// a grammar can lose highlighting without any error. Compile them all.
+    #[test]
+    fn all_regexes_compile() {
+        let no_groups = MatchResult { groups: vec![None] };
+        let resolved = |src: &str| {
+            RegexSrc::new(&RegexSrc::resolve_back_references(src, "", &no_groups)).compile_error()
+        };
+        let mut failures = Vec::new();
+        for (id, _, _) in RAW_GRAMMARS {
+            let mut registry = Registry::default();
+            let (scope, _) = registry.grammar_for_language(id).unwrap();
+            // Only this grammar's own rules; embedded ones get their own turn.
+            for &rule in registry.grammars[&scope].compiled.values() {
+                let errors = match &registry.rules[rule] {
+                    Rule::Match(r) => vec![r.regex.compile_error()],
+                    Rule::BeginEnd(r) => vec![r.begin.compile_error(), resolved(&r.end_source)],
+                    Rule::BeginWhile(r) => vec![r.begin.compile_error(), resolved(&r.while_source)],
+                    Rule::Include { .. } | Rule::None => vec![],
+                };
+                failures.extend(errors.into_iter().flatten().map(|e| format!("{id}: {e}")));
+            }
+        }
+        failures.sort();
+        assert!(failures.is_empty(), "{} bad regexes:\n{}", failures.len(), failures.join("\n"));
+    }
+}

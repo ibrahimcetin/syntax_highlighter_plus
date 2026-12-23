@@ -131,6 +131,19 @@ impl RegexSrc {
         run(regex, line, from)
     }
 
+    /// Compile error for this pattern, if any. `search` treats such patterns
+    /// as never matching, so tests use this to surface them.
+    #[cfg(test)]
+    pub fn compile_error(&self) -> Option<String> {
+        Regex::with_options(
+            &self.source,
+            RegexOptions::REGEX_OPTION_CAPTURE_GROUP,
+            Syntax::default(),
+        )
+        .err()
+        .map(|e| format!("{e}: {}", self.source.chars().take(120).collect::<String>()))
+    }
+
     fn variant_source(&self, allow_a: bool, allow_g: bool) -> String {
         if allow_a && allow_g {
             return self.source.clone();
