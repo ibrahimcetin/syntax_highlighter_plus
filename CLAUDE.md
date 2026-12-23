@@ -56,6 +56,7 @@ The Rust engine mirrors vscode-textmate / vscode-oniguruma in code and behavior;
 
 The language/theme lists are duplicated between assets and Dart registries and must stay in sync:
 
+- Grammars come from the `tm-grammars` npm package (currently 1.34.1), unmodified. When updating, also check its new cross-grammar includes.
 - Grammar: compress the TextMate JSON with `zstd -19 <file> -o assets/grammars/<id>.json.zst`, add the id to `GrammarRegistry._languages` (plus any aliases in `_aliases`), rebuild Rust. `example/integration_test/grammars_test.dart` exercises every registered grammar and will catch mismatches.
 - Theme: drop the JSON into `assets/themes/`, add the id to `ThemeRegistry._themes`.
 

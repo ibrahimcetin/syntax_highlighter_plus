@@ -34,7 +34,8 @@
 //!   reused; vscode-oniguruma's `hasGAnchor` does not skip them.
 //!
 //! Not implemented:
-//! * Grammar `injections` (used by html, svelte and bat).
+//! * Grammar `injections` (used mostly by svelte; also by bat, elixir,
+//!   erlang, html and html-derivative).
 //! * A capture's `contentName` when its text is re-tokenized, and vscode only
 //!   merging a rule's own `repository` for rules without `begin`/`match`. No
 //!   bundled grammar depends on either.
@@ -152,6 +153,19 @@ mod tests {
                 scopes_at(&tokens, src, "Title").iter().any(|s| s.contains("heading")));
         // The embedded python string should carry python string scopes.
         assert!(has_scope_prefix(&scopes_at(&tokens, src, "'y'"), "string"));
+    }
+
+    #[test]
+    fn component_tags_are_not_invalid() {
+        for (language, src) in [
+            ("vue", "<template>\n  <MyCard title=\"x\">hi</MyCard>\n</template>\n"),
+            ("markdown", "<MyCard title=\"x\">hi</MyCard>\n"),
+        ] {
+            let tokens = tokenize(language, src).unwrap();
+            let scopes = scopes_at(&tokens, src, "MyCard");
+            assert!(has_scope_prefix(&scopes, "entity.name.tag"), "{language}: {scopes:?}");
+            assert!(!has_scope_prefix(&scopes, "invalid"), "{language}: {scopes:?}");
+        }
     }
 
     #[test]

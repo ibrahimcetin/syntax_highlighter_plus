@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Updated 28 grammars to `tm-grammars` 1.34.1.
+* Added the `html-derivative` grammar. HTML in Vue and Markdown now resolves
+  through it.
 * Tokenizing long blocks is 2-4x faster: regex matches are reused within a line.
 * A line that exceeds the regex backtracking limit no longer panics and breaks
   highlighting until the app restarts.

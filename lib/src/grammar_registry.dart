@@ -17,7 +17,7 @@ class GrammarRegistry {
     // Web
     'javascript', 'typescript', 'jsx', 'tsx', 'vue', 'svelte', 'wasm',
     'json', 'json5', 'jsonc', 'jsonl',
-    'html', 'css', 'scss',
+    'html', 'html-derivative', 'css', 'scss',
     // General purpose
     'python', 'java', 'c', 'cpp', 'csharp', 'go', 'rust', 'ruby', 'php',
     'kotlin', 'swift', 'dart', 'scala', 'objective-c', 'objective-cpp',
