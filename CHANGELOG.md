@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+* A line that exceeds the regex backtracking limit no longer panics and breaks
+  highlighting until the app restarts.
+
 ## 0.3.2
 
 * Fixed macOS release builds failing to load the native library ("mis-aligned

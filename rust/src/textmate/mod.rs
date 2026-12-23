@@ -27,7 +27,15 @@ pub fn language_ids() -> Vec<String> {
 /// Returned offsets are absolute UTF-16 code-unit indices into `source`.
 pub fn tokenize(language: &str, source: &str) -> Result<Vec<ScopeSpan>> {
     let registry = REGISTRY.get_or_init(|| Mutex::new(Registry::default()));
-    let mut registry = registry.lock().unwrap();
+    // If an earlier call panicked, start over with a fresh registry (it may
+    // hold a half-compiled grammar) instead of failing until app restart.
+    // The old registry's leaked raw grammars stay leaked; panics are rare.
+    let mut registry = registry.lock().unwrap_or_else(|poisoned| {
+        registry.clear_poison();
+        let mut guard = poisoned.into_inner();
+        *guard = Registry::default();
+        guard
+    });
     let (scope, root) = registry.grammar_for_language(language)?;
     Ok(tokenizer::tokenize_source(&registry, root, &scope, source))
 }
@@ -109,6 +117,18 @@ mod tests {
         // The emoji itself sits inside the string.
         let emoji = tokens.iter().find(|t| t.start <= 5 && 5 < t.end).unwrap();
         assert!(has_scope_prefix(&emoji.scopes, "string"));
+    }
+
+    #[test]
+    fn recovers_after_a_panic() {
+        tokenize("json", "{}").unwrap();
+        let panicked = std::thread::spawn(|| {
+            let _guard = REGISTRY.get().unwrap().lock();
+            panic!("expected: poisons the registry lock");
+        })
+        .join();
+        assert!(panicked.is_err());
+        assert!(!tokenize("json", "{}").unwrap().is_empty());
     }
 
     #[test]

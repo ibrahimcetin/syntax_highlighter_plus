@@ -9,7 +9,7 @@
 
 use std::sync::Mutex;
 
-use onig::{Regex, RegexOptions, Region, SearchOptions, Syntax};
+use onig::{MatchParam, Regex, RegexOptions, Region, SearchOptions, Syntax};
 
 /// Group ranges (byte offsets into the searched line) of a successful match.
 #[derive(Debug, Clone)]
@@ -128,16 +128,7 @@ impl RegexSrc {
             Err(()) => return None,
         };
 
-        let mut region = Region::new();
-        regex.search_with_options(
-            line,
-            from,
-            line.len(),
-            SearchOptions::SEARCH_OPTION_NONE,
-            Some(&mut region),
-        )?;
-        let groups = (0..region.len()).map(|i| region.pos(i)).collect();
-        Some(MatchResult { groups })
+        run(regex, line, from)
     }
 
     fn variant_source(&self, allow_a: bool, allow_g: bool) -> String {
@@ -165,6 +156,32 @@ impl RegexSrc {
         }
         out
     }
+}
+
+/// Retries allowed per match attempt. Oniguruma's default of 10 million takes
+/// ~100 ms to give up; bundled grammars stay below 100 thousand on real code.
+const RETRY_LIMIT: u32 = 1_000_000;
+
+/// Runs one search. Oniguruma gives up with an error on excessive
+/// backtracking; that counts as no match. (`Regex::search_with_options`
+/// would panic instead.)
+fn run(regex: &Regex, line: &str, from: usize) -> Option<MatchResult> {
+    let mut region = Region::new();
+    let mut param = MatchParam::default();
+    param.set_retry_limit_in_match(RETRY_LIMIT);
+    regex
+        .search_with_param(
+            line,
+            from,
+            line.len(),
+            SearchOptions::SEARCH_OPTION_NONE,
+            Some(&mut region),
+            param,
+        )
+        .ok()
+        .flatten()?;
+    let groups = (0..region.len()).map(|i| region.pos(i)).collect();
+    Some(MatchResult { groups })
 }
 
 fn compile(pattern: &str) -> Result<Regex, ()> {
@@ -201,5 +218,25 @@ fn escape_regex_into(text: &str, out: &mut String) {
             out.push('\\');
         }
         out.push(ch);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn excessive_backtracking_is_no_match() {
+        // Each "ab" can match two ways, so this backtracks exponentially. The
+        // trailing "c" stops Oniguruma from rejecting the line up front.
+        let re = RegexSrc::new(r"(a|b|ab)*\1c");
+        let line = "ab".repeat(40) + " c";
+        let raw = compile(&re.source).unwrap();
+        let error = raw.search_with_param(
+            line.as_str(), 0, line.len(), SearchOptions::SEARCH_OPTION_NONE, None,
+            MatchParam::default(),
+        );
+        assert!(error.is_err(), "pattern no longer hits the retry limit");
+        assert!(re.search(&line, 0, true, true).is_none());
     }
 }
