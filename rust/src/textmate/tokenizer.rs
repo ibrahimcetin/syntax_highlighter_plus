@@ -346,7 +346,11 @@ fn tokenize_string(
                     out.produce(match_end, &name_scopes);
                     if !has_advanced {
                         // A match rule that consumed nothing would loop forever.
-                        out.produce(line.len(), &top.content_scopes);
+                        // Leave the enclosing rule too, like vscode-textmate.
+                        if stack.len() > 1 {
+                            stack.pop();
+                        }
+                        out.produce(line.len(), &stack.last().unwrap().content_scopes);
                         return;
                     }
                 }
@@ -374,7 +378,7 @@ fn tokenize_string(
                     anchor = match_end as isize;
                     let content_scopes = push_name(&name_scopes, rule.content_name.as_ref(), line, &m);
                     stack.last_mut().unwrap().content_scopes = content_scopes;
-                    if !has_advanced && stack.len() >= 2 && stack[stack.len() - 2].rule == id {
+                    if !has_advanced && pushed_same_rule(stack) {
                         // Rule pushed itself without advancing.
                         stack.pop();
                         out.produce(line.len(), &stack.last().unwrap().content_scopes);
@@ -405,7 +409,7 @@ fn tokenize_string(
                     anchor = match_end as isize;
                     let content_scopes = push_name(&name_scopes, rule.content_name.as_ref(), line, &m);
                     stack.last_mut().unwrap().content_scopes = content_scopes;
-                    if !has_advanced && stack.len() >= 2 && stack[stack.len() - 2].rule == id {
+                    if !has_advanced && pushed_same_rule(stack) {
                         stack.pop();
                         out.produce(line.len(), &stack.last().unwrap().content_scopes);
                         return;
@@ -419,6 +423,17 @@ fn tokenize_string(
             pos = match_end;
         }
     }
+}
+
+/// Whether the rule on top of the stack was already entered at this same
+/// position, i.e. rules keep pushing each other without consuming text.
+fn pushed_same_rule(stack: &[Frame]) -> bool {
+    let Some((top, below)) = stack.split_last() else { return false };
+    below
+        .iter()
+        .rev()
+        .take_while(|f| f.enter_pos == top.enter_pos)
+        .any(|f| f.rule == top.rule)
 }
 
 // ---------------------------------------------------------------------------
@@ -471,6 +486,8 @@ fn handle_captures(
             .unwrap_or_else(|| scopes.clone());
         out.produce(start, &base);
 
+        // Unlike vscode-textmate, a re-tokenized capture keeps the scopes of the
+        // capture around it: `info` in scss `[a="info"]` stays a string.
         let cap_scopes = push_name(&base, cap.name.as_ref(), line, m);
 
         if let Some(rule) = cap.rule {
@@ -542,7 +559,7 @@ fn substitute_captures(name: &str, line: &str, m: &MatchResult) -> String {
                 }
                 let group: usize = name[i + 1..j].parse().unwrap_or(0);
                 if let Some((s, e)) = m.group(group) {
-                    out.push_str(line[s..e].trim());
+                    out.push_str(line[s..e].trim_start_matches('.'));
                 }
                 i = j;
                 continue;
@@ -557,7 +574,7 @@ fn substitute_captures(name: &str, line: &str, m: &MatchResult) -> String {
                     };
                     if let Ok(group) = num.parse::<usize>() {
                         if let Some((s, e)) = m.group(group) {
-                            let text = line[s..e].trim();
+                            let text = line[s..e].trim_start_matches('.');
                             match cmd {
                                 Some("downcase") => out.push_str(&text.to_lowercase()),
                                 Some("upcase") => out.push_str(&text.to_uppercase()),

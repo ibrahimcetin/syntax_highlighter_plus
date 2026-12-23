@@ -1,4 +1,52 @@
 //! A TextMate grammar tokenization engine on top of Oniguruma.
+//!
+//! The engine follows vscode-textmate (with vscode-oniguruma) in code and
+//! behavior, so its output can be diffed against the real thing. Grammars are
+//! written and tested against VS Code, so matching it beats being "more
+//! correct". Keep this list in sync with any deliberate difference.
+//!
+//! # Differences from vscode-textmate
+//!
+//! Deliberate, where vscode is buggy or unsafe:
+//! * Patterns with `\K` never reuse a previous match on the same line
+//!   (`regex.rs`). vscode-oniguruma reuses them, so it can return a stale
+//!   match, as the reported start is not where the match began.
+//! * Backreferences are escape-aware: in `\\1` (escaped backslash, then `1`)
+//!   nothing is substituted. vscode's `/\\(\d+)/` substitutes it.
+//! * A search that exceeds `RETRY_LIMIT` (1M) backtracking steps counts as no
+//!   match (`regex.rs`). vscode uses Oniguruma's default of 10M, also treating
+//!   it as no match, so a search needing 1M-10M steps matches only there.
+//! * A capture with `patterns` is re-tokenized on top of the capture around it,
+//!   so `info` in scss `[data-kind="info"]` stays a string. vscode uses the
+//!   rule's scopes and loses it. Some scope names differ in cpp, toml, v and
+//!   vue as a result, without a visible color change.
+//! * A pattern that fails to compile never matches, instead of throwing. The
+//!   `all_regexes_compile` test keeps bundled grammars free of them.
+//! * An embedded grammar is loaded wherever it is included. vscode misses
+//!   includes inside captures, so shellsession commands can stay uncolored.
+//! * Safety valves vscode lacks: `MAX_LINE_ITERATIONS` per line and
+//!   `MAX_CAPTURE_DEPTH` for nested capture re-tokenization (`tokenizer.rs`).
+//!
+//! Without effect on output:
+//! * Matches are reused on lines of any length; vscode-oniguruma only does so
+//!   from 1000 bytes, and searches shorter lines with an `OnigRegSet`.
+//! * The `\G` check that disables reuse skips escaped pairs, so `\\G` is
+//!   reused; vscode-oniguruma's `hasGAnchor` does not skip them.
+//!
+//! Not implemented:
+//! * Grammar `injections` (used by html, svelte and bat).
+//! * A capture's `contentName` when its text is re-tokenized, and vscode only
+//!   merging a rule's own `repository` for rules without `begin`/`match`. No
+//!   bundled grammar depends on either.
+//! * `$base` as the outermost grammar: it is the current grammar's root here.
+//!   Used by objective-c, objective-cpp and riscv.
+//! * vscode ignores a rule's `disabled` flag; we skip the rule. Used by c,
+//!   objective-c and objective-cpp. Neither this nor `$base` changed any
+//!   output when diffed against vscode.
+//!
+//! vscode behavior kept on purpose, although debatable:
+//! * A match rule that matches empty also leaves the enclosing rule. Staying
+//!   in it can get stuck, e.g. in a shell arithmetic expression.
 
 mod grammar;
 mod raw;
@@ -104,6 +152,24 @@ mod tests {
                 scopes_at(&tokens, src, "Title").iter().any(|s| s.contains("heading")));
         // The embedded python string should carry python string scopes.
         assert!(has_scope_prefix(&scopes_at(&tokens, src, "'y'"), "string"));
+    }
+
+    #[test]
+    fn rules_with_only_missing_includes_are_dropped() {
+        // awk's regex rule only includes `source.regexp`, which isn't bundled.
+        // Keeping it would turn every division into an unterminated regex.
+        let src = "{ x = a / b; print x }\n";
+        let tokens = tokenize("awk", src).unwrap();
+        assert!(has_scope_prefix(&scopes_at(&tokens, src, "/"), "keyword.operator"));
+        assert!(has_scope_prefix(&scopes_at(&tokens, src, "print"), "keyword"));
+    }
+
+    #[test]
+    fn nested_captures_keep_enclosing_scopes() {
+        // Deliberately differs from vscode-textmate, which drops the string.
+        let src = "[data-kind=\"info\"] { color: red; }\n";
+        let tokens = tokenize("scss", src).unwrap();
+        assert!(has_scope_prefix(&scopes_at(&tokens, src, "info"), "string"));
     }
 
     #[test]

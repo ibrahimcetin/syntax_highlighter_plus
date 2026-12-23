@@ -77,7 +77,7 @@ impl RegexSrc {
     pub fn new(source: &str) -> Self {
         let (has_a, has_g, has_k) = scan_anchors(source);
         RegexSrc {
-            source: source.to_string(),
+            source: replace_end_anchor(source),
             has_a,
             has_g,
             has_k,
@@ -111,18 +111,19 @@ impl RegexSrc {
         let mut i = 0;
         while i < bytes.len() {
             if bytes[i] == b'\\' && i + 1 < bytes.len() {
-                let next = bytes[i + 1];
-                if next.is_ascii_digit() {
-                    let group = (next - b'0') as usize;
+                let digits = bytes[i + 1..].iter().take_while(|b| b.is_ascii_digit()).count();
+                if digits > 0 {
+                    let group = source[i + 1..i + 1 + digits].parse().unwrap_or(usize::MAX);
                     if let Some((s, e)) = m.group(group) {
                         escape_regex_into(&line[s..e], &mut out);
                     }
-                    i += 2;
+                    i += 1 + digits;
                     continue;
                 }
+                let next = source[i + 1..].chars().next().unwrap();
                 out.push('\\');
-                out.push(next as char);
-                i += 2;
+                out.push(next);
+                i += 1 + next.len_utf8();
                 continue;
             }
             // Source is valid UTF-8; copy the full char.
@@ -204,14 +205,14 @@ impl RegexSrc {
         let mut i = 0;
         while i < bytes.len() {
             if bytes[i] == b'\\' && i + 1 < bytes.len() {
-                let next = bytes[i + 1];
-                if (next == b'A' && !allow_a) || (next == b'G' && !allow_g) {
+                let next = self.source[i + 1..].chars().next().unwrap();
+                if (next == 'A' && !allow_a) || (next == 'G' && !allow_g) {
                     out.push('\u{FFFF}'); // never present in valid text
                 } else {
                     out.push('\\');
-                    out.push(next as char);
+                    out.push(next);
                 }
-                i += 2;
+                i += 1 + next.len_utf8();
                 continue;
             }
             let ch = self.source[i..].chars().next().unwrap();
@@ -255,6 +256,21 @@ fn compile(pattern: &str) -> Result<Regex, ()> {
         Syntax::default(),
     )
     .map_err(|_| ())
+}
+
+/// Rewrites `\z` (end of text) so it matches at the end of a line, but not
+/// next to the `\n` we append to it. Same substitution as vscode-textmate.
+fn replace_end_anchor(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    let mut chars = source.chars();
+    while let Some(ch) = chars.next() {
+        match (ch, if ch == '\\' { chars.next() } else { None }) {
+            (_, Some('z')) => out.push_str(r"$(?!\n)(?<!\n)"),
+            (_, Some(next)) => out.extend([ch, next]),
+            (_, None) => out.push(ch),
+        }
+    }
+    out
 }
 
 fn scan_anchors(source: &str) -> (bool, bool, bool) {

@@ -45,6 +45,8 @@ The highlight pipeline (`lib/syntax_highlighter_plus.dart`):
 3. Tokens come back as `(start, end, scopes)` with **UTF-16 offsets**, directly usable as Dart string indices. UTF-16 correctness is a known bug class — integration tests include emoji/non-ASCII samples for this.
 4. `ThemeRegistry` (Dart) parses VS Code theme JSON from `assets/themes/`; `span_builder.dart` matches each token's scope stack against theme selectors and merges adjacent same-style runs into a compact `TextSpan` tree.
 
+The Rust engine mirrors vscode-textmate / vscode-oniguruma in code and behavior; check their source rather than guessing. Deliberate differences are listed in the module docs of `rust/src/textmate/mod.rs`. Add to that list when adding one.
+
 ### Asset split (important, easy to get wrong)
 
 - **Grammars** (`assets/grammars/<id>.json.zst`, zstd-compressed) are embedded into the Rust binary at build time by `rust/build.rs`, which decompresses each one to extract its `scopeName` (needed to resolve cross-grammar includes like `source.js` inside the html grammar) and embeds only the compressed bytes. At runtime a grammar is decompressed (via `ruzstd`) and parsed on first use, then cached. They are deliberately **not** Flutter assets.

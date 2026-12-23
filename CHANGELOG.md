@@ -5,6 +5,8 @@
 * Tokenizing long blocks is 2-4x faster: regex matches are reused within a line.
 * A line that exceeds the regex backtracking limit no longer panics and breaks
   highlighting until the app restarts.
+* Aligned tokenizer edge cases with `vscode-textmate`. Most visibly, rules whose
+  includes are all missing are dropped, so `a / b` in awk is no longer a regex.
 
 ## 0.3.2
 

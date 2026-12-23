@@ -117,6 +117,10 @@ pub struct Registry {
     rules: Vec<Rule>,
     /// Root scope name -> grammar.
     grammars: HashMap<String, GrammarState>,
+    /// Rules that list patterns, none of which could be resolved (e.g. they
+    /// only include a grammar we don't bundle). References to them are
+    /// dropped, like vscode-textmate does, so later rules get to match.
+    unresolvable: HashSet<RuleId>,
     /// Flattened candidate lists, built lazily during tokenization.
     flat_cache: RefCell<HashMap<RuleId, Arc<[RuleId]>>>,
 }
@@ -192,8 +196,21 @@ impl Registry {
     ) -> Vec<RuleId> {
         raw_rules
             .iter()
-            .filter_map(|r| self.compile_rule(scope, self_id, repos, r))
+            .filter_map(|r| {
+                let id = self.compile_rule(scope, self_id, repos, r)?;
+                (!self.unresolvable.contains(&id)).then_some(id)
+            })
             .collect()
+    }
+
+    fn compile_optional_patterns(
+        &mut self,
+        scope: &str,
+        self_id: RuleId,
+        repos: &[&'static HashMap<String, RawRule>],
+        raw_rules: Option<&'static [RawRule]>,
+    ) -> Vec<RuleId> {
+        raw_rules.map_or_else(Vec::new, |p| self.compile_patterns(scope, self_id, repos, p))
     }
 
     fn compile_rule(
@@ -228,10 +245,8 @@ impl Registry {
         }
 
         let rule = if let Some(begin) = &raw.begin {
-            let patterns = match &raw.patterns {
-                Some(p) => self.compile_patterns(scope, self_id, &repos, p),
-                None => Vec::new(),
-            };
+            // Captures compile before patterns, as in vscode-textmate. The order
+            // matters: a shared rule keeps the repository it is first seen with.
             if let Some(while_src) = &raw.while_ {
                 let has_backrefs = RegexSrc::has_back_references(while_src);
                 Rule::BeginWhile(BeginWhileRule {
@@ -245,7 +260,8 @@ impl Registry {
                         scope, self_id, &repos, raw.effective_while_captures()),
                     name: raw.name.as_deref().map(ScopeName::new),
                     content_name: raw.content_name.as_deref().map(ScopeName::new),
-                    patterns,
+                    patterns: self.compile_optional_patterns(
+                        scope, self_id, &repos, raw.patterns.as_deref()),
                 })
             } else {
                 // A begin rule without an end extends to the end of the
@@ -263,7 +279,8 @@ impl Registry {
                         scope, self_id, &repos, raw.effective_end_captures()),
                     name: raw.name.as_deref().map(ScopeName::new),
                     content_name: raw.content_name.as_deref().map(ScopeName::new),
-                    patterns,
+                    patterns: self.compile_optional_patterns(
+                        scope, self_id, &repos, raw.patterns.as_deref()),
                     apply_end_pattern_last: raw.apply_end_pattern_last,
                 })
             }
@@ -280,6 +297,16 @@ impl Registry {
             Rule::None
         };
 
+        let compiled_patterns = match &rule {
+            Rule::Include { patterns } => Some(patterns),
+            Rule::BeginEnd(r) => Some(&r.patterns),
+            Rule::BeginWhile(r) => Some(&r.patterns),
+            Rule::Match(_) | Rule::None => None,
+        };
+        let lists_patterns = raw.patterns.as_ref().is_some_and(|p| !p.is_empty());
+        if lists_patterns && compiled_patterns.is_some_and(Vec::is_empty) {
+            self.unresolvable.insert(id);
+        }
         self.rules[id] = rule;
         Some(id)
     }
