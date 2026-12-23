@@ -158,7 +158,7 @@ impl RegexSrc {
         let allow_g = allow_g || !self.has_g;
         let idx = (allow_a as usize) | ((allow_g as usize) << 1);
 
-        let reusable = !self.has_k && !(self.has_g && allow_g);
+        let reusable = !(self.has_k || self.has_g && allow_g);
 
         let mut state = self.state.lock().unwrap();
         if let Some(last) = state.last.as_ref().filter(|l| {

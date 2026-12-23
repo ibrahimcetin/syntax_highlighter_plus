@@ -16,10 +16,8 @@
 //! * A search that exceeds `RETRY_LIMIT` (1M) backtracking steps counts as no
 //!   match (`regex.rs`). vscode uses Oniguruma's default of 10M, also treating
 //!   it as no match, so a search needing 1M-10M steps matches only there.
-//! * A capture with `patterns` is re-tokenized on top of the capture around it,
-//!   so `info` in scss `[data-kind="info"]` stays a string. vscode uses the
-//!   rule's scopes and loses it. Some scope names differ in cpp, toml, v and
-//!   vue as a result, without a visible color change.
+//! * vscode ignores a rule's `disabled` flag; we skip the rule. Used by c,
+//!   objective-c and objective-cpp, without changing any output.
 //! * A pattern that fails to compile never matches, instead of throwing. The
 //!   `all_regexes_compile` test keeps bundled grammars free of them.
 //! * An embedded grammar is loaded wherever it is included. vscode misses
@@ -40,12 +38,14 @@
 //!   merging a rule's own `repository` for rules without `begin`/`match`. No
 //!   bundled grammar depends on either.
 //! * `$base` as the outermost grammar: it is the current grammar's root here.
-//!   Used by objective-c, objective-cpp and riscv.
-//! * vscode ignores a rule's `disabled` flag; we skip the rule. Used by c,
-//!   objective-c and objective-cpp. Neither this nor `$base` changed any
+//!   Used by objective-c, objective-cpp and riscv, without changing any
 //!   output when diffed against vscode.
 //!
 //! vscode behavior kept on purpose, although debatable:
+//! * A capture with `patterns` is re-tokenized on the rule's scopes, not on an
+//!   enclosing capture's, so `info` in scss `[data-kind="info"]` is not a
+//!   string. Grammars work around it (vue repeats the enclosing scope in the
+//!   inner name), so nesting them would double scopes.
 //! * A match rule that matches empty also leaves the enclosing rule. Staying
 //!   in it can get stuck, e.g. in a shell arithmetic expression.
 
@@ -179,11 +179,14 @@ mod tests {
     }
 
     #[test]
-    fn nested_captures_keep_enclosing_scopes() {
-        // Deliberately differs from vscode-textmate, which drops the string.
-        let src = "[data-kind=\"info\"] { color: red; }\n";
-        let tokens = tokenize("scss", src).unwrap();
-        assert!(has_scope_prefix(&scopes_at(&tokens, src, "info"), "string"));
+    fn named_nested_captures_follow_vscode() {
+        // vue names the inner capture `string.quoted.double.html` itself, so
+        // building it on the enclosing capture would list the scope twice.
+        let src = "<script setup lang=\"ts\">\n</script>\n";
+        let tokens = tokenize("vue", src).unwrap();
+        let scopes = scopes_at(&tokens, src, "ts\"");
+        let strings = scopes.iter().filter(|s| *s == "string.quoted.double.html").count();
+        assert_eq!(strings, 1, "{scopes:?}");
     }
 
     #[test]

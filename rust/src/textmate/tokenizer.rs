@@ -445,7 +445,7 @@ fn handle_captures(
     reg: &Registry,
     line: &str,
     is_first_line: bool,
-    stack: &Vec<Frame>,
+    stack: &[Frame],
     scopes: &ScopeList,
     captures: &[Option<super::grammar::CaptureDef>],
     m: &MatchResult,
@@ -461,8 +461,8 @@ fn handle_captures(
     // Stack of (end position, scopes) for nested named captures.
     let mut local: Vec<(usize, ScopeList)> = Vec::new();
 
-    for i in 0..len {
-        let Some(cap) = &captures[i] else { continue };
+    for (i, cap) in captures.iter().enumerate().take(len) {
+        let Some(cap) = cap else { continue };
         let Some((start, end)) = m.group(i) else { continue };
         if start == end {
             continue;
@@ -486,21 +486,21 @@ fn handle_captures(
             .unwrap_or_else(|| scopes.clone());
         out.produce(start, &base);
 
-        // Unlike vscode-textmate, a re-tokenized capture keeps the scopes of the
-        // capture around it: `info` in scss `[a="info"]` stays a string.
-        let cap_scopes = push_name(&base, cap.name.as_ref(), line, m);
-
         if let Some(rule) = cap.rule {
             // Capture has nested patterns: re-tokenize the captured text.
             if depth < MAX_CAPTURE_DEPTH {
-                let mut stack2 = stack.clone();
+                // Its scopes build on the rule's, not on an enclosing capture's,
+                // like vscode-textmate. Grammars rely on it: vue repeats the
+                // enclosing scope in the inner capture's name.
+                let rule_scopes = push_name(scopes, cap.name.as_ref(), line, m);
+                let mut stack2 = stack.to_vec();
                 stack2.push(Frame {
                     rule,
                     enter_pos: start as isize,
                     anchor_pos: -1,
                     begin_captured_eol: false,
-                    name_scopes: cap_scopes.clone(),
-                    content_scopes: cap_scopes.clone(),
+                    name_scopes: rule_scopes.clone(),
+                    content_scopes: rule_scopes,
                     resolved: None,
                 });
                 tokenize_string(
@@ -519,7 +519,7 @@ fn handle_captures(
             // Depth limit reached: fall through and treat as a plain capture.
         }
         if cap.name.is_some() {
-            local.push((end, cap_scopes));
+            local.push((end, push_name(&base, cap.name.as_ref(), line, m)));
         }
     }
 
