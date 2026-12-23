@@ -7,9 +7,22 @@
 //! never-matching character (U+FFFF) in the variants where they must not
 //! match, and cache up to four compiled variants per pattern.
 
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use onig::{MatchParam, Regex, RegexOptions, Region, SearchOptions, Syntax};
+
+/// Identifies one string being tokenized, so a regex can tell whether its
+/// remembered match belongs to it. Unique for the process lifetime.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LineId(u64);
+
+impl LineId {
+    pub fn next() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        LineId(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+}
 
 /// Group ranges (byte offsets into the searched line) of a successful match.
 #[derive(Debug, Clone)]
@@ -31,24 +44,44 @@ impl MatchResult {
     }
 }
 
+/// Outcome of the latest search, reused while tokenizing the same line.
+#[derive(Debug)]
+struct LastSearch {
+    line_id: LineId,
+    /// Variant that was searched, as indexed in `RegexState::variants`.
+    idx: usize,
+    from: usize,
+    result: Option<Arc<MatchResult>>,
+}
+
+#[derive(Debug, Default)]
+struct RegexState {
+    /// Compiled variants indexed by `allow_a as usize | (allow_g as usize) << 1`.
+    /// `Some(Err(()))` marks a pattern that failed to compile (never matches).
+    variants: [Option<Result<Regex, ()>>; 4],
+    last: Option<LastSearch>,
+}
+
 #[derive(Debug)]
 pub struct RegexSrc {
     source: String,
     has_a: bool,
     has_g: bool,
-    /// Compiled variants indexed by `allow_a as usize | (allow_g as usize) << 1`.
-    /// `Some(Err(()))` marks a pattern that failed to compile (never matches).
-    cache: Mutex<[Option<Result<Regex, ()>>; 4]>,
+    /// `\K` makes the reported start differ from where the match began, so
+    /// its matches are never reused.
+    has_k: bool,
+    state: Mutex<RegexState>,
 }
 
 impl RegexSrc {
     pub fn new(source: &str) -> Self {
-        let (has_a, has_g) = scan_anchors(source);
+        let (has_a, has_g, has_k) = scan_anchors(source);
         RegexSrc {
             source: source.to_string(),
             has_a,
             has_g,
-            cache: Mutex::new([None, None, None, None]),
+            has_k,
+            state: Mutex::default(),
         }
     }
 
@@ -106,29 +139,47 @@ impl RegexSrc {
     /// * `allow_g` — whether `\G` may match (i.e. `from` equals the anchor
     ///   position). When allowed, `\G` anchors to `from` because Oniguruma
     ///   binds `\G` to the search start position.
+    ///
+    /// `line_id` must be unique to `line`. The same patterns are searched
+    /// again after every token, so a previous match that is still ahead (or
+    /// the lack of one) is reused, like vscode-oniguruma's per-regex cache.
+    /// Not for variants with a live `\G`, which depends on `from`.
     pub fn search(
         &self,
         line: &str,
+        line_id: LineId,
         from: usize,
         allow_a: bool,
         allow_g: bool,
-    ) -> Option<MatchResult> {
+    ) -> Option<Arc<MatchResult>> {
         // Collapse to a single variant when the pattern has no such anchor.
         let allow_a = allow_a || !self.has_a;
         let allow_g = allow_g || !self.has_g;
         let idx = (allow_a as usize) | ((allow_g as usize) << 1);
 
-        let mut cache = self.cache.lock().unwrap();
-        if cache[idx].is_none() {
-            let pattern = self.variant_source(allow_a, allow_g);
-            cache[idx] = Some(compile(&pattern));
-        }
-        let regex = match cache[idx].as_ref().unwrap() {
-            Ok(r) => r,
-            Err(()) => return None,
-        };
+        let reusable = !self.has_k && !(self.has_g && allow_g);
 
-        run(regex, line, from)
+        let mut state = self.state.lock().unwrap();
+        if let Some(last) = state.last.as_ref().filter(|l| {
+            reusable && l.line_id == line_id && l.idx == idx && l.from <= from
+        }) {
+            match &last.result {
+                None => return None,
+                Some(m) if m.start() >= from => return Some(m.clone()),
+                Some(_) => {}
+            }
+        }
+
+        let regex = state.variants[idx]
+            .get_or_insert_with(|| compile(&self.variant_source(allow_a, allow_g)));
+        let result = match regex {
+            Ok(regex) => run(regex, line, from).map(Arc::new),
+            Err(()) => None,
+        };
+        if reusable {
+            state.last = Some(LastSearch { line_id, idx, from, result: result.clone() });
+        }
+        result
     }
 
     /// Compile error for this pattern, if any. `search` treats such patterns
@@ -206,15 +257,16 @@ fn compile(pattern: &str) -> Result<Regex, ()> {
     .map_err(|_| ())
 }
 
-fn scan_anchors(source: &str) -> (bool, bool) {
+fn scan_anchors(source: &str) -> (bool, bool, bool) {
     let bytes = source.as_bytes();
-    let (mut has_a, mut has_g) = (false, false);
+    let (mut has_a, mut has_g, mut has_k) = (false, false, false);
     let mut i = 0;
     while i + 1 < bytes.len() {
         if bytes[i] == b'\\' {
             match bytes[i + 1] {
                 b'A' => has_a = true,
                 b'G' => has_g = true,
+                b'K' => has_k = true,
                 _ => {}
             }
             i += 2;
@@ -222,7 +274,7 @@ fn scan_anchors(source: &str) -> (bool, bool) {
             i += 1;
         }
     }
-    (has_a, has_g)
+    (has_a, has_g, has_k)
 }
 
 fn escape_regex_into(text: &str, out: &mut String) {
@@ -238,6 +290,58 @@ fn escape_regex_into(text: &str, out: &mut String) {
 mod tests {
     use super::*;
 
+    fn start(
+        re: &RegexSrc,
+        line: &str,
+        id: LineId,
+        from: usize,
+        allow_a: bool,
+        allow_g: bool,
+    ) -> Option<usize> {
+        re.search(line, id, from, allow_a, allow_g).map(|m| m.start())
+    }
+
+    #[test]
+    fn reuses_matches_only_when_valid() {
+        let re = RegexSrc::new("b");
+        let id = LineId::next();
+        let at = |line, id, from| start(&re, line, id, from, false, false);
+        assert_eq!(at("abab", id, 0), Some(1));
+        assert_eq!(at("abab", id, 1), Some(1)); // still ahead
+        assert_eq!(at("abab", id, 2), Some(3)); // passed: search again
+        assert_eq!(at("abab", id, 0), Some(1)); // earlier position
+        assert_eq!(at("aaab", LineId::next(), 0), Some(3)); // other line
+    }
+
+    #[test]
+    fn does_not_reuse_matches_across_anchor_variants() {
+        // `\G` that may match depends on the position: always search again.
+        let re = RegexSrc::new(r"\Gb");
+        let id = LineId::next();
+        let at = |from, allow_g| start(&re, "abab", id, from, false, allow_g);
+        assert_eq!(at(0, false), None); // remembered as "no match"
+        assert_eq!(at(0, true), None);
+        assert_eq!(at(1, true), Some(1));
+        assert_eq!(at(2, true), None);
+        assert_eq!(at(3, true), Some(3));
+
+        // `\A` allowed and not allowed are different patterns.
+        let re = RegexSrc::new(r"\Aa");
+        let id = LineId::next();
+        assert_eq!(start(&re, "ab", id, 0, false, false), None);
+        assert_eq!(start(&re, "ab", id, 0, true, false), Some(0));
+    }
+
+    #[test]
+    fn does_not_reuse_matches_with_keep() {
+        // From 0 this matches "ab" but reports 1, the start of "b". From 1
+        // that "a" is behind us, so the next match is the one at 3.
+        let re = RegexSrc::new(r"a\Kb");
+        let id = LineId::next();
+        assert_eq!(start(&re, "abab", id, 0, false, false), Some(1));
+        assert_eq!(start(&re, "abab", id, 1, false, false), Some(3));
+    }
+
     #[test]
     fn excessive_backtracking_is_no_match() {
         // Each "ab" can match two ways, so this backtracks exponentially. The
@@ -250,6 +354,6 @@ mod tests {
             MatchParam::default(),
         );
         assert!(error.is_err(), "pattern no longer hits the retry limit");
-        assert!(re.search(&line, 0, true, true).is_none());
+        assert!(re.search(&line, LineId::next(), 0, true, true).is_none());
     }
 }

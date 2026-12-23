@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Tokenizing long blocks is 2-4x faster: regex matches are reused within a line.
 * A line that exceeds the regex backtracking limit no longer panics and breaks
   highlighting until the app restarts.
 

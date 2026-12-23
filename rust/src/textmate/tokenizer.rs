@@ -8,9 +8,10 @@
 //! offsets so they can index Dart strings directly.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use super::grammar::{Registry, Rule, RuleId, ScopeName};
-use super::regex::{MatchResult, RegexSrc};
+use super::regex::{LineId, MatchResult, RegexSrc};
 
 /// Safety valve against pathological grammars.
 const MAX_LINE_ITERATIONS: usize = 20_000;
@@ -144,9 +145,10 @@ pub fn tokenize_source(reg: &Registry, root: RuleId, base_scope: &str, source: &
         buf.push_str(line);
         buf.push('\n');
 
+        let line_id = LineId::next();
         let mut out = LineTokens::new();
-        let (pos, anchor) = check_while_conditions(reg, &buf, i == 0, &mut stack, &mut out);
-        tokenize_string(reg, &buf, i == 0, pos, anchor, &mut stack, &mut out, 0);
+        let (pos, anchor) = check_while_conditions(reg, &buf, line_id, i == 0, &mut stack, &mut out);
+        tokenize_string(reg, &buf, line_id, i == 0, pos, anchor, &mut stack, &mut out, 0);
 
         let conv = Utf16Conv::new(line);
         for (start, end, scopes) in out.entries {
@@ -173,6 +175,7 @@ pub fn tokenize_source(reg: &Registry, root: RuleId, base_scope: &str, source: &
 fn check_while_conditions(
     reg: &Registry,
     line: &str,
+    line_id: LineId,
     is_first_line: bool,
     stack: &mut Vec<Frame>,
     out: &mut LineTokens,
@@ -198,7 +201,7 @@ fn check_while_conditions(
             (None, Some(r)) => r,
             (None, None) => continue,
         };
-        match regex.search(line, pos, is_first_line, pos as isize == anchor) {
+        match regex.search(line, line_id, pos, is_first_line, pos as isize == anchor) {
             Some(m) => {
                 handle_captures(
                     reg, line, is_first_line, stack, &frame.content_scopes,
@@ -227,6 +230,7 @@ fn check_while_conditions(
 fn tokenize_string(
     reg: &Registry,
     line: &str,
+    line_id: LineId,
     is_first_line: bool,
     start_pos: usize,
     start_anchor: isize,
@@ -250,7 +254,7 @@ fn tokenize_string(
 
         // Find the best (leftmost; ties by candidate order) match among the
         // active rule's patterns, plus its end pattern for begin/end rules.
-        let mut best: Option<(MatchResult, Option<RuleId>)> = None;
+        let mut best: Option<(Arc<MatchResult>, Option<RuleId>)> = None;
         let mut best_start = usize::MAX;
         {
             // (candidate id, regex); `None` id marks the end pattern.
@@ -288,7 +292,7 @@ fn tokenize_string(
             };
 
             for (id, regex) in ordered {
-                if let Some(m) = regex.search(line, pos, is_first_line, allow_g) {
+                if let Some(m) = regex.search(line, line_id, pos, is_first_line, allow_g) {
                     let s = m.start();
                     if s < best_start {
                         best_start = s;
@@ -485,6 +489,7 @@ fn handle_captures(
                 tokenize_string(
                     reg,
                     &line[..end],
+                    LineId::next(), // a shorter string: matches differ
                     is_first_line && start == 0,
                     start,
                     -1,
