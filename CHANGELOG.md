@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 * **Breaking:** replaced the `github-dark` and `github-light` themes with
   `github-dark-default` and `github-light-default`, GitHub's current palette.
