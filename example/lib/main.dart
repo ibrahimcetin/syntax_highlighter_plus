@@ -27,7 +27,7 @@ class HighlightedText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final syntaxHighlighter = SyntaxHighlighterPlus(theme: 'github-dark');
+    final syntaxHighlighter = SyntaxHighlighterPlus(theme: 'github-dark-default');
     final highlightFuture = syntaxHighlighter.highlight(
       'python',
       _pythonSample,

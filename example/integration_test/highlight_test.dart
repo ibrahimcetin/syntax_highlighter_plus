@@ -7,7 +7,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('highlights dart source end to end', (tester) async {
-    const highlighter = SyntaxHighlighterPlus(theme: 'github-dark');
+    const highlighter = SyntaxHighlighterPlus(theme: 'github-dark-default');
     final span = await highlighter.highlight(
       'dart',
       'void main() {\n  print("hello");\n}\n',

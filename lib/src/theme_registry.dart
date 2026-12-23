@@ -9,8 +9,8 @@ class ThemeRegistry {
   const ThemeRegistry._();
 
   static const Set<String> _themes = {
-    'github-dark',
-    'github-light',
+    'github-dark-default',
+    'github-light-default',
   };
 
   /// Returns the sorted list of supported theme ids.

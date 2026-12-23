@@ -75,7 +75,7 @@ void main() {
 
   testWidgets('full pipeline round-trips the source for every language tag',
       (tester) async {
-    const highlighter = SyntaxHighlighterPlus(theme: 'github-dark');
+    const highlighter = SyntaxHighlighterPlus(theme: 'github-dark-default');
     final failures = <String, Object>{};
 
     for (final language in SyntaxHighlighterPlus.supportedLanguages) {
@@ -101,7 +101,7 @@ void main() {
 
   testWidgets('empty and single-line sources are handled by every language',
       (tester) async {
-    const highlighter = SyntaxHighlighterPlus(theme: 'github-light');
+    const highlighter = SyntaxHighlighterPlus(theme: 'github-light-default');
 
     for (final language in SyntaxHighlighterPlus.supportedLanguages) {
       final empty = await highlighter.highlight(language, '');

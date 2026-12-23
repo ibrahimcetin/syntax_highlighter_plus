@@ -18,7 +18,7 @@ export 'src/syntax_theme.dart' show SyntaxTheme;
 /// are cheap.
 ///
 /// ```dart
-/// final highlighter = SyntaxHighlighterPlus(theme: 'github-dark');
+/// final highlighter = SyntaxHighlighterPlus(theme: 'github-dark-default');
 /// final span = await highlighter.highlight('dart', source);
 /// // ...
 /// Text.rich(span);
@@ -31,7 +31,7 @@ class SyntaxHighlighterPlus {
   /// The list of bundled theme ids.
   static List<String> get supportedThemes => ThemeRegistry.supportedThemes;
 
-  /// The theme to apply (e.g. `'github-dark'`). Must be one of
+  /// The theme to apply (e.g. `'github-dark-default'`). Must be one of
   /// [supportedThemes].
   final String theme;
 

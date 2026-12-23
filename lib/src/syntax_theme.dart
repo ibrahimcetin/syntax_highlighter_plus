@@ -10,7 +10,7 @@ import 'package:flutter/painting.dart';
 /// starts with `string`. Among matching rules the deepest / most specific
 /// match wins. Resolution results are memoized per scope stack.
 class SyntaxTheme {
-  /// Theme id (e.g. `github-dark`).
+  /// Theme id (e.g. `github-dark-default`).
   final String name;
 
   /// Whether this is a `dark` or `light` theme.

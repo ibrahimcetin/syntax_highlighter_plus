@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* **Breaking:** replaced the `github-dark` and `github-light` themes with
+  `github-dark-default` and `github-light-default`, GitHub's current palette.
 * Updated 28 grammars to `tm-grammars` 1.34.1.
 * Added grammars: `dotenv`, `gdscript`, `glsl`, `groovy`, `hcl`, `latex`, `less`,
   `mermaid`, `nix`, `prisma`, `proto`, `solidity` and `terraform`. `latex` is no
