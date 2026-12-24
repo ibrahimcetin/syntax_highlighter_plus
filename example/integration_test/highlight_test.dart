@@ -25,7 +25,7 @@ void main() {
     expect(styles.length, greaterThan(1));
   });
 
-  testWidgets('resolves aliases and supports both themes', (tester) async {
+  testWidgets('resolves aliases and supports all themes', (tester) async {
     for (final theme in SyntaxHighlighterPlus.supportedThemes) {
       final highlighter = SyntaxHighlighterPlus(theme: theme);
       final span = await highlighter.highlight('py', 'x = 1\n');
