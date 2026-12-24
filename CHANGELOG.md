@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+* Brought back the `github-dark` and `github-light` themes, alongside
+  `github-dark-default` and `github-light-default`.
+
 ## 0.4.0
 
 * **Breaking:** replaced the `github-dark` and `github-light` themes with

@@ -13,7 +13,8 @@ A robust syntax highlighting Flutter package powered by TextMate grammars and th
   languages), tokenized by a Rust engine built on Oniguruma — the same regex
   engine VS Code's highlighter uses.
 - 85+ bundled grammars and fence-tag aliases (`py`, `js`, `c++`, …).
-- VS Code color themes (`github-dark-default`, `github-light-default` bundled).
+- VS Code color themes (`github-dark`, `github-dark-default`, `github-light`,
+  `github-light-default` bundled).
 - Tokenization runs off the UI thread via `flutter_rust_bridge`; theming and
   `TextSpan` building happen in Dart, so switching themes is cheap.
 - Simple and direct: `highlight()` just returns a `TextSpan`. Just drop it into

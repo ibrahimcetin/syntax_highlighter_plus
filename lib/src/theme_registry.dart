@@ -9,7 +9,9 @@ class ThemeRegistry {
   const ThemeRegistry._();
 
   static const Set<String> _themes = {
+    'github-dark',
     'github-dark-default',
+    'github-light',
     'github-light-default',
   };
 
